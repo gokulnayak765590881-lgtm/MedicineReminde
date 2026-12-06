@@ -1,21 +1,20 @@
-import platform
-from kivy.utils import platform as kivy_platform
+from kivy.utils import platform
+from datetime import datetime
 
-# Check if we are running on Android
-IS_ANDROID = (kivy_platform == 'android')
+IS_ANDROID = (platform == 'android')
 
 if IS_ANDROID:
     from jnius import autoclass, cast, PythonJavaClass, java_method
-    from android import activity, mActivity
+    from android import mActivity
     from android.runnable import run_on_ui_thread
-    
+
     Context = autoclass('android.content.Context')
     Intent = autoclass('android.content.Intent')
     PendingIntent = autoclass('android.app.PendingIntent')
     AlarmManager = autoclass('android.app.AlarmManager')
     NotificationManager = autoclass('android.app.NotificationManager')
     NotificationChannel = autoclass('android.app.NotificationChannel')
-    NotificationCompat = autoclass('android.support.v4.app.NotificationCompat')
+    NotificationCompat = autoclass('androidx.core.app.NotificationCompat')
     Build = autoclass('android.os.Build')
     R = autoclass('android.R')
     PythonActivity = autoclass('org.kivy.android.PythonActivity')
@@ -23,6 +22,7 @@ if IS_ANDROID:
 class NotificationManagerPython:
     def __init__(self):
         self.channel_id = "med_reminder_channel"
+        self.notification_id = 1001
         if IS_ANDROID:
             self.create_channel()
 
@@ -40,24 +40,76 @@ class NotificationManagerPython:
             channel.setDescription("Alerts for medicine times")
             nm.createNotificationChannel(channel)
 
-    def schedule_alarm(self, reminder_id, med_name, dosage, time_str, date_str, lang_code, snooze_min=5):
+    def schedule_alarm(self, reminder_id, med_name, dosage, date_str, time_str, lang_code, snooze_min=5):
         if not IS_ANDROID:
             print(f"[Simulated Alarm] Scheduled for {med_name} at {date_str} {time_str}")
             return
             
-        # TODO: Implement exact AlarmManager scheduling using Pyjnius
-        # This requires parsing the date/time string into a timestamp and setting the AlarmManager
-        print(f"Real Android Alarm scheduled for {med_name}")
+        # Parse the target time
+        target_dt = datetime.strptime(f"{date_str} {time_str}", "%Y-%m-%d %H:%M")
+        timestamp = int(target_dt.timestamp() * 1000)
+        
+        context = PythonActivity.mActivity
+        intent = Intent(context, autoclass('org.kivy.android.PythonActivity'))
+        intent.setAction(f"MED_REMINDER_{reminder_id}")
+        intent.putExtra("reminder_id", reminder_id)
+        intent.putExtra("med_name", med_name)
+        intent.putExtra("dosage", dosage)
+        intent.putExtra("time_str", time_str)
+        intent.putExtra("lang_code", lang_code)
+
+        pending_intent = PendingIntent.getActivity(
+            context, reminder_id, intent, 
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        )
+
+        alarm_manager = cast(AlarmManager, context.getSystemService(Context.ALARM_SERVICE))
+        
+        if Build.VERSION.SDK_INT >= 31:
+            # Android 12+ requires exact alarm permission
+            if alarm_manager.canScheduleExactAlarms():
+                alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timestamp, pending_intent)
+            else:
+                alarm_manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timestamp, pending_intent)
+        else:
+            alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timestamp, pending_intent)
 
     def cancel_alarm(self, reminder_id):
         if not IS_ANDROID: return
-        # TODO: Cancel AlarmManager pending intent
-        pass
+        context = PythonActivity.mActivity
+        intent = Intent(context, autoclass('org.kivy.android.PythonActivity'))
+        pending_intent = PendingIntent.getActivity(
+            context, reminder_id, intent, 
+            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        )
+        alarm_manager = cast(AlarmManager, context.getSystemService(Context.ALARM_SERVICE))
+        alarm_manager.cancel(pending_intent)
 
-    def show_notification(self, title, message, med_name, dosage, time_str):
+    @run_on_ui_thread
+    def show_notification(self, title, message, med_name, dosage, time_str, reminder_id=0):
         if not IS_ANDROID:
             print(f"[Simulated Notification] {title} - {message} {med_name} ({dosage}) at {time_str}")
             return
             
-        # TODO: Build and show the actual Android notification with actions (Taken / Snooze)
-        pass
+        context = PythonActivity.mActivity
+        nm = cast(NotificationManager, context.getSystemService(Context.NOTIFICATION_SERVICE))
+
+        # Main intent to open app
+        intent = Intent(context, autoclass('org.kivy.android.PythonActivity'))
+        pending_intent = PendingIntent.getActivity(
+            context, 0, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        )
+
+        builder = NotificationCompat.Builder(context, self.channel_id)
+        builder.setSmallIcon(R.drawable.icon) # Uses default app icon
+        builder.setContentTitle(title)
+        builder.setContentText(f"{message} {med_name} ({dosage})")
+        builder.setPriority(NotificationCompat.PRIORITY_HIGH)
+        builder.setAutoCancel(True)
+        builder.setContentIntent(pending_intent)
+        
+        # Action buttons (We will wire these up in Python later)
+        builder.addAction(R.drawable.icon, "TAKEN", pending_intent)
+        builder.addAction(R.drawable.icon, "SNOOZE", pending_intent)
+
+        nm.notify(self.notification_id + reminder_id, builder.build())

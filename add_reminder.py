@@ -15,6 +15,7 @@ import calendar
 
 import database as db
 from translations import t
+from notification_manager import NotificationManagerPython
 
 # --- Theme Colors ---
 NAVY_BG = (0.08, 0.15, 0.25, 1)
@@ -54,6 +55,7 @@ class AddReminderScreen(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.lang = "en"
+        self.notif_mgr = NotificationManagerPython()
         self.build_ui()
 
     def on_enter(self):
@@ -169,7 +171,6 @@ class AddReminderScreen(Screen):
             y = int(year_spin.text) if year_spin.text.isdigit() else datetime.now().year
             cal = calendar.monthcalendar(y, m)
             
-            # FIX: Changed day names to white/grey color to match popup theme
             for day in ["Mo","Tu","We","Th","Fr","Sa","Su"]:
                 grid.add_widget(Label(text=day, bold=True, size_hint_y=None, height=dp(30), color=(0.8, 0.8, 0.8, 1)))
             
@@ -238,6 +239,16 @@ class AddReminderScreen(Screen):
         success = db.add_reminder(app.current_user_id, med, dose, self.date_str, self.time_str, repeat_val, "", inst)
         
         if success:
+            # FETCH the reminder we just saved to get its ID
+            reminders = db.get_reminders(app.current_user_id)
+            new_rem = reminders[-1] if reminders else None
+            
+            if new_rem:
+                # Schedule the Android Alarm
+                self.notif_mgr.schedule_alarm(
+                    new_rem["id"], med, dose, self.date_str, self.time_str, self.lang
+                )
+                
             self.med_input.text = ""
             self.dose_input.text = ""
             self.inst_input.text = ""
