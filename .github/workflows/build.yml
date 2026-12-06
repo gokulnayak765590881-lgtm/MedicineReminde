@@ -24,12 +24,14 @@ jobs:
         sudo apt-get install -y git zip unzip openjdk-17-jdk python3-pip autoconf libtool pkg-config zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo5 cmake libffi-dev libssl-dev
         pip3 install --user --upgrade buildozer cython==0.29.36
 
-    - name: Pre-install Android Build Tools
+    - name: Pre-install Android SDK and Build Tools
       run: |
         export PATH=$PATH:~/.local/bin
-        # Let buildozer download the SDK first (it will fail, but the SDK directory will be created)
+        # Forcefully clean any residual SDK cache
+        rm -rf ~/.buildozer/android/platform/android-sdk
+        # Let buildozer download a fresh SDK (this may still fail, but will generate the directory structure)
         buildozer android debug || true
-        # Manually install the correct build-tools
+        # Manually install the stable version
         yes | ~/.buildozer/android/platform/android-sdk/tools/bin/sdkmanager "build-tools;33.0.0" || true
         yes | ~/.buildozer/android/platform/android-sdk/tools/bin/sdkmanager "platforms;android-33" || true
 
