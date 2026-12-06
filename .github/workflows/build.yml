@@ -40,14 +40,19 @@ jobs:
         mv cmdline-tools latest
         cd latest/bin
         
-        # Accept licenses and install exact versions
         yes | ./sdkmanager --sdk_root=~/.buildozer/android/platform/android-sdk --licenses
         yes | ./sdkmanager --sdk_root=~/.buildozer/android/platform/android-sdk "platform-tools" "platforms;android-33" "build-tools;33.0.0"
+        
+        # CREATE SYMLINK SO BUILDOZER FINDS THE SDKMANAGER
+        mkdir -p ~/.buildozer/android/platform/android-sdk/tools
+        ln -s ~/.buildozer/android/platform/android-sdk/cmdline-tools/latest/bin ~/.buildozer/android/platform/android-sdk/tools/bin
 
     - name: Build with Buildozer
       run: |
         export PATH=$PATH:~/.local/bin
         export APP_ANDROID_ACCEPT_SDK_LICENSE=1
+        export ANDROID_NDK_VERSION=25b
+        export P4A_NDK_VERSION=25b
         buildozer android debug
 
     - name: Upload APK
