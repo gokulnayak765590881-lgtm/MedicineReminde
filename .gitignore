@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+venv/
+medicine_reminder.db
+bin/
+.buildozer/
