@@ -2,6 +2,10 @@ from kivy.utils import platform
 
 IS_ANDROID = (platform == 'android')
 
+# Define a dummy decorator for Windows
+def run_on_ui_thread(func):
+    return func
+
 if IS_ANDROID:
     from jnius import autoclass, PythonJavaClass, java_method
     from android.runnable import run_on_ui_thread

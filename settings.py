@@ -26,10 +26,15 @@ BTN_GREEN = (0.2, 0.6, 0.5, 1)
 LANG_LABELS = {"en": "English", "hi": "हिन्दी", "te": "తెలుగు"}
 
 class RoundedCard(BoxLayout):
-    def __init__(self, **kwargs):
+    def __init__(self, fixed_height=None, **kwargs):
         super().__init__(orientation="vertical", padding=dp(16), spacing=dp(12), **kwargs)
-        self.size_hint_y = None
-        self.bind(minimum_height=self.setter("height"))
+        if fixed_height:
+            self.size_hint_y = None
+            self.height = fixed_height
+        else:
+            self.size_hint_y = None
+            self.bind(minimum_height=self.setter("height"))
+            
         with self.canvas.before:
             Color(*CARD_BG)
             self.rect = RoundedRectangle(radius=[dp(16)])
@@ -54,20 +59,20 @@ class SettingsScreen(Screen):
         self.user_id = None
         self.notif_mgr = NotificationManagerPython()
         self.voice_mgr = VoiceManager()
-        self.build_ui()
 
     def on_enter(self):
         app = App.get_running_app()
         if not app.current_user_id:
             self.manager.current = "login"
             return
+        
         self.user_id = app.current_user_id
         user = db.get_user_by_id(self.user_id)
         if user:
             self.lang = user.get("language", "en")
-            self.load_settings(user)
+        self.build_ui(user)
 
-    def build_ui(self):
+    def build_ui(self, user):
         self.clear_widgets()
         
         outer = BoxLayout(orientation="vertical")
@@ -89,14 +94,15 @@ class SettingsScreen(Screen):
         center_h.bind(minimum_height=center_h.setter("height"))
         center_h.add_widget(Label(size_hint_x=1))
         
-        content = BoxLayout(orientation="vertical", spacing=dp(14), size_hint=(None, None), width=dp(380))
+        content = BoxLayout(orientation="vertical", spacing=dp(16), size_hint=(None, None), width=dp(380))
         content.bind(minimum_height=content.setter("height"))
         content.height = content.minimum_height
 
+        # --- General Settings ---
         card = RoundedCard()
         
         self.lang_spinner = Spinner(
-            text=LANG_LABELS[self.lang],
+            text=LANG_LABELS.get(self.lang, "English"),
             values=("English", "हिन्दी", "తెలుగు"),
             background_normal="", background_color=INPUT_BG, color=TEXT_DARK,
             size_hint=(0.4, 1)
@@ -104,16 +110,16 @@ class SettingsScreen(Screen):
         self.lang_spinner.bind(text=self.change_language)
         card.add_widget(make_setting_row(t(self.lang, "language"), self.lang_spinner))
 
-        self.notif_switch = Switch(active=True, size_hint_x=0.4)
+        self.notif_switch = Switch(active=bool(user.get("notif_on", 1)), size_hint_x=0.4)
         self.notif_switch.bind(active=self.toggle_notif)
         card.add_widget(make_setting_row(t(self.lang, "notifications"), self.notif_switch))
 
-        self.voice_switch = Switch(active=True, size_hint_x=0.4)
+        self.voice_switch = Switch(active=bool(user.get("voice_on", 1)), size_hint_x=0.4)
         self.voice_switch.bind(active=self.toggle_voice)
         card.add_widget(make_setting_row(t(self.lang, "voice_reminder"), self.voice_switch))
 
         self.snooze_spinner = Spinner(
-            text="5",
+            text=str(user.get("snooze_min", 5)),
             values=("5", "10", "15", "20", "30"),
             background_normal="", background_color=INPUT_BG, color=TEXT_DARK,
             size_hint=(0.4, 1)
@@ -123,7 +129,8 @@ class SettingsScreen(Screen):
         
         content.add_widget(card)
 
-        test_card = RoundedCard()
+        # --- Test Buttons ---
+        test_card = RoundedCard(fixed_height=dp(140))
         
         btn_test_notif = Button(text=t(self.lang, "test_notification"), background_normal="", background_color=BTN_BLUE, size_hint_y=None, height=dp(48))
         btn_test_notif.bind(on_release=self.test_notif)
@@ -135,9 +142,23 @@ class SettingsScreen(Screen):
 
         content.add_widget(test_card)
 
-        about_card = RoundedCard()
-        about_card.add_widget(Label(text=f"{t(self.lang, 'about')}\nVersion 1.0.0\n© 2026 Medicine Reminder", 
-                                    color=TEXT_DARK, halign="center", valign="middle"))
+        # --- About Card (Fixed height to prevent clipping) ---
+        about_card = RoundedCard(fixed_height=dp(110))
+        about_text = (
+            f"[b]{t(self.lang, 'about')}[/b]\n"
+            "Version 1.0.0\n"
+            "© 2026 Medicine Reminder"
+        )
+        about_lbl = Label(
+            text=about_text, 
+            markup=True,
+            color=TEXT_DARK, 
+            halign="center", 
+            valign="middle",
+            font_size=dp(14)
+        )
+        about_lbl.bind(size=about_lbl.setter('text_size'))
+        about_card.add_widget(about_lbl)
         content.add_widget(about_card)
 
         center_h.add_widget(content)
@@ -146,18 +167,14 @@ class SettingsScreen(Screen):
         outer.add_widget(scroll)
         self.add_widget(outer)
 
-    def load_settings(self, user):
-        self.notif_switch.active = bool(user.get("notif_on", 1))
-        self.voice_switch.active = bool(user.get("voice_on", 1))
-        self.snooze_spinner.text = str(user.get("snooze_min", 5))
-
     def change_language(self, spinner, text):
         for code, label in LANG_LABELS.items():
             if label == text:
                 self.lang = code
                 break
         db.update_user_settings(self.user_id, language=self.lang)
-        self.build_ui()
+        user = db.get_user_by_id(self.user_id)
+        self.build_ui(user)
 
     def toggle_notif(self, switch, value):
         db.update_user_settings(self.user_id, notif_on=int(value))
@@ -175,7 +192,7 @@ class SettingsScreen(Screen):
         self.notif_mgr.show_notification(
             t(self.lang, "notif_title"), 
             t(self.lang, "test_msg"),
-            "Paracetamol", "1 tablet", "09:00"
+            "Paracetamol", "1 tablet", "09:00", 0, self.lang
         )
 
     def test_voice(self, *a):
