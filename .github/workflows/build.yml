@@ -7,7 +7,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build with Kivy Docker
         run: |
-          docker run --rm -v ${{ github.workspace }}:/app -w /app --entrypoint /bin/bash kivy/buildozer -c "yes | buildozer android debug"
+          docker run --rm -v ${{ github.workspace }}:/app -w /app --entrypoint /bin/bash kivy/buildozer -c "python /app/ci/patch_buildozer_sdk.py && yes | buildozer android debug"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
