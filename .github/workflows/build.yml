@@ -1,5 +1,5 @@
 name: Build APK with Python 3.12
-on: [push]
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,3 +31,24 @@ jobs:
         with:
           name: medicine-reminder-apk
           path: bin/*.apk
+          if-no-files-found: error
+
+  buildozer-action-fallback:
+    name: Fallback Buildozer Action
+    needs: build
+    if: needs.build.result == 'failure'
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build with Buildozer Action
+        id: buildozer
+        uses: ArtemSBulgakov/buildozer-action@v1
+        with:
+          command: buildozer android debug
+          buildozer_version: master
+      - name: Upload fallback APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: medicine-reminder-apk-fallback
+          path: ${{ steps.buildozer.outputs.filename }}
+          if-no-files-found: error
