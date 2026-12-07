@@ -1,34 +1,13 @@
-name: Build APK with Python 3.12
+﻿name: Build APK with Docker
 on: [push]
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install Android build dependencies
+      - name: Build with Kivy Docker
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            autoconf automake build-essential ccache cmake gettext git \
-            libffi-dev libltdl-dev libncurses-dev libssl-dev libtool \
-            openjdk-17-jdk-headless patch pkg-config unzip zip zlib1g-dev
-      - name: Install Buildozer dependencies
-        run: |
-          python -m pip install --upgrade pip setuptools wheel
-          python -m pip install --upgrade buildozer cython==0.29.37
-      - name: Clear Buildozer cache
-        run: rm -rf .buildozer "$HOME/.buildozer/android/platform/android-sdk"
-      - name: Build APK
-        env:
-          ANDROID_SDK_ROOT: ${{ github.workspace }}/.buildozer/android/platform/android-sdk
-          ANDROID_HOME: ${{ github.workspace }}/.buildozer/android/platform/android-sdk
-        run: |
-          python ci/patch_buildozer_sdk.py
-          yes | buildozer -v android debug
+          docker run --rm -v ${{ github.workspace }}:/app -w /app --entrypoint /bin/bash kivy/buildozer -c "yes | sdkmanager --licenses 2>/dev/null || true; yes | buildozer android debug"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
