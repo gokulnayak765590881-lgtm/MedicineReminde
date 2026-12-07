@@ -1,4 +1,4 @@
-[app]
+﻿[app]
 title = Medicine Reminder
 package.name = medicinereminder
 package.domain = org.medicinereminder
@@ -16,15 +16,10 @@ android.api = 33
 android.minapi = 21
 android.ndk = 25b
 android.archs = arm64-v8a, armeabi-v7a
-android.build_tools_version = 36.0.0
-android.sdk_path = .buildozer/android/platform/android-sdk
+android.build_tools_version = 33.0.0
 android.accept_sdk_license = True
+android.skip_update = True
 
 [buildozer]
 log_level = 2
 warn_on_root = 1
-android.accept_sdk_license = True
-
-android.accept_sdk_license = True
-
-android.skip_update = True
