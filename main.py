@@ -64,7 +64,11 @@ class MedicineReminderApp(App):
                             next_date, reminder["time"], lang
                         )
             elif action == "ACTION_TAKEN" and rid > 0:
-                db.update_status(rid, "completed")
+                reminder = db.get_reminder(rid)
+                if reminder and reminder["repeat_rule"] in ("daily", "weekly"):
+                    db.update_status(rid, "pending")
+                else:
+                    db.update_status(rid, "completed")
                 print(f"Marked reminder {rid} as TAKEN from notification.")
                 # Optional: Refresh dashboard if it's currently open
                 if self.sm.current == "dashboard":

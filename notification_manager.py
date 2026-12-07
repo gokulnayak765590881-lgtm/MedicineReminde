@@ -92,7 +92,7 @@ class NotificationManagerPython:
             
             # Add buttons
             builder.addAction(R.ic_dialog_info, "TAKEN", pi_taken)
-            builder.addAction(R.drawable.icon, "SNOOZE", pi_snooze)
+            builder.addAction(R.ic_dialog_info, "SNOOZE", pi_snooze)
 
             nm.notify(1001 + int(reminder_id), builder.build())
         except Exception as e:
