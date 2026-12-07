@@ -175,6 +175,10 @@ class SettingsScreen(Screen):
         db.update_user_settings(self.user_id, language=self.lang)
         user = db.get_user_by_id(self.user_id)
         self.build_ui(user)
+        dashboard = self.manager.get_screen("dashboard")
+        dashboard.lang = self.lang
+        dashboard.build_ui()
+        dashboard.refresh()
 
     def toggle_notif(self, switch, value):
         db.update_user_settings(self.user_id, notif_on=int(value))

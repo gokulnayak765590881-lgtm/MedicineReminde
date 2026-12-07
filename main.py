@@ -3,6 +3,7 @@ from kivy.uix.screenmanager import ScreenManager
 from kivy.core.window import Window
 from kivy.utils import platform
 from kivy.clock import Clock
+import os
 import database as db
 from login import LoginScreen, NAVY_BG
 from dashboard import DashboardScreen
@@ -31,7 +32,21 @@ class MedicineReminderApp(App):
             action = intent.getAction()
             rid = intent.getIntExtra("reminder_id", 0)
             
-            if action == "ACTION_TAKEN" and rid > 0:
+            if action.startswith("MED_REMINDER_") and rid > 0:
+                reminder = db.get_reminder(rid)
+                if reminder:
+                    user = db.get_user_by_id(reminder["user_id"])
+                    if user and user.get("notif_on", 1):
+                        from translations import t
+                        med_name = intent.getStringExtra("med_name") or reminder["medicine"]
+                        dosage = intent.getStringExtra("dosage") or reminder["dosage"]
+                        time_str = intent.getStringExtra("time_str") or reminder["time"]
+                        lang = intent.getStringExtra("lang_code") or user.get("language", "en")
+                        self.notif_mgr.show_notification(
+                            t(lang, "notif_title"), t(lang, "notif_msg"),
+                            med_name, dosage, time_str, rid, lang
+                        )
+            elif action == "ACTION_TAKEN" and rid > 0:
                 db.update_status(rid, "completed")
                 print(f"Marked reminder {rid} as TAKEN from notification.")
                 # Optional: Refresh dashboard if it's currently open
@@ -44,7 +59,9 @@ class MedicineReminderApp(App):
                 rem = db.get_reminder(rid)
                 if rem:
                     from datetime import datetime, timedelta
-                    snooze_time = datetime.now() + timedelta(minutes=5)
+                    user = db.get_user_by_id(rem["user_id"])
+                    snooze_min = int((user or {}).get("snooze_min", 5))
+                    snooze_time = datetime.now() + timedelta(minutes=snooze_min)
                     self.notif_mgr.schedule_alarm(
                         rid, rem['medicine'], rem['dosage'], 
                         snooze_time.strftime("%Y-%m-%d"), 
@@ -52,8 +69,11 @@ class MedicineReminderApp(App):
                     )
 
     def build(self):
+        os.makedirs(self.user_data_dir, exist_ok=True)
+        db.DB_NAME = os.path.join(self.user_data_dir, "medicine_reminder.db")
         db.init_db()
-        Window.size = (400, 750)
+        if platform != "android":
+            Window.size = (400, 750)
         Window.clearcolor = NAVY_BG
 
         self.sm = ScreenManager()

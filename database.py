@@ -95,20 +95,21 @@ def delete_user(user_id):
 
 def add_reminder(user_id, medicine, dosage, date, time, repeat_rule="once", repeat_days="", instructions=""):
     conn = get_conn()
-    dup = conn.execute(
-        "SELECT id FROM reminders WHERE user_id=? AND medicine=? AND date=? AND time=?",
-        (user_id, medicine, date, time)
-    ).fetchone()
-    if dup:
+    try:
+        dup = conn.execute(
+            "SELECT id FROM reminders WHERE user_id=? AND medicine=? AND date=? AND time=?",
+            (user_id, medicine, date, time)
+        ).fetchone()
+        if dup:
+            return False
+        cursor = conn.execute(
+            "INSERT INTO reminders (user_id, medicine, dosage, date, time, repeat_rule, repeat_days, instructions, status) VALUES (?,?,?,?,?,?,?,?,'pending')",
+            (user_id, medicine, dosage, date, time, repeat_rule, repeat_days, instructions)
+        )
+        conn.commit()
+        return cursor.lastrowid
+    finally:
         conn.close()
-        return False
-    conn.execute(
-        "INSERT INTO reminders (user_id, medicine, dosage, date, time, repeat_rule, repeat_days, instructions, status) VALUES (?,?,?,?,?,?,?,?,'pending')",
-        (user_id, medicine, dosage, date, time, repeat_rule, repeat_days, instructions)
-    )
-    conn.commit()
-    conn.close()
-    return True
 
 def get_reminders(user_id):
     conn = get_conn()

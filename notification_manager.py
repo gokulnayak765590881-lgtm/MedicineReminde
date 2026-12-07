@@ -17,7 +17,7 @@ if IS_ANDROID:
     NotificationChannel = autoclass('android.app.NotificationChannel')
     NotificationCompat = autoclass('androidx.core.app.NotificationCompat')
     Build = autoclass('android.os.Build')
-    R = autoclass('android.R')
+    R = autoclass('android.R$drawable')
     PythonActivity = autoclass('org.kivy.android.PythonActivity')
 
 class NotificationManagerPython:
@@ -56,7 +56,7 @@ class NotificationManagerPython:
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
             )
             alarm_manager = cast(AlarmManager, context.getSystemService(Context.ALARM_SERVICE))
-            if alarm_manager.canScheduleExactAlarms():
+            if Build.VERSION.SDK_INT < 31 or alarm_manager.canScheduleExactAlarms():
                 alarm_manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timestamp, pending_intent)
             else:
                 alarm_manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, timestamp, pending_intent)
@@ -76,15 +76,15 @@ class NotificationManagerPython:
             intent_taken = Intent(context, PythonActivity)
             intent_taken.setAction("ACTION_TAKEN")
             intent_taken.putExtra("reminder_id", reminder_id)
-            pi_taken = PendingIntent.getActivity(context, 1, intent_taken, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)
+            pi_taken = PendingIntent.getActivity(context, int(reminder_id) * 2 + 1, intent_taken, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)
 
             intent_snooze = Intent(context, PythonActivity)
             intent_snooze.setAction("ACTION_SNOOZE")
             intent_snooze.putExtra("reminder_id", reminder_id)
-            pi_snooze = PendingIntent.getActivity(context, 2, intent_snooze, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)
+            pi_snooze = PendingIntent.getActivity(context, int(reminder_id) * 2 + 2, intent_snooze, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)
 
             builder = NotificationCompat.Builder(context, self.channel_id)
-            builder.setSmallIcon(R.drawable.icon)
+            builder.setSmallIcon(R.ic_dialog_info)
             builder.setContentTitle(title)
             builder.setContentText(f"{message} {med_name} ({dosage})")
             builder.setPriority(NotificationCompat.PRIORITY_HIGH)

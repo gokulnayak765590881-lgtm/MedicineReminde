@@ -220,17 +220,10 @@ class LoginScreen(Screen):
             self.show_msg("Error", t(self.lang, "invalid"))
             return
         user = db.get_user(username)
-        if user:
-            if user["pin"] != pin:
-                self.show_msg("Error", t(self.lang, "wrong_pin"))
-                return
-            user_id = user["id"]
-        else:
-            if not db.add_user(username, pin):
-                self.show_msg("Error", t(self.lang, "user_exists"))
-                return
-            user = db.get_user(username)
-            user_id = user["id"]
+        if not user or user["pin"] != pin:
+            self.show_msg("Error", t(self.lang, "wrong_pin"))
+            return
+        user_id = user["id"]
         from kivy.app import App
         App.get_running_app().set_current_user(user_id)
         self.manager.current = "dashboard"

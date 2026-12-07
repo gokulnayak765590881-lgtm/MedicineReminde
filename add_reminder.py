@@ -151,7 +151,8 @@ class AddReminderScreen(Screen):
         
         top_row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(10))
         month_spin = Spinner(values=[calendar.month_name[i] for i in range(1, 13)], text="Month")
-        year_spin = Spinner(values=[str(y) for y in range(2024, 2031)], text=str(datetime.now().year))
+        current_year = datetime.now().year
+        year_spin = Spinner(values=[str(y) for y in range(current_year - 1, current_year + 11)], text=str(current_year))
         top_row.add_widget(month_spin)
         top_row.add_widget(year_spin)
         popup_content.add_widget(top_row)
@@ -239,16 +240,9 @@ class AddReminderScreen(Screen):
         success = db.add_reminder(app.current_user_id, med, dose, self.date_str, self.time_str, repeat_val, "", inst)
         
         if success:
-            # FETCH the reminder we just saved to get its ID
-            reminders = db.get_reminders(app.current_user_id)
-            new_rem = reminders[-1] if reminders else None
-            
-            if new_rem:
-                # Schedule the Android Alarm
-                self.notif_mgr.schedule_alarm(
-                    new_rem["id"], med, dose, self.date_str, self.time_str, self.lang
-                )
-                
+            self.notif_mgr.schedule_alarm(
+                success, med, dose, self.date_str, self.time_str, self.lang
+            )
             self.med_input.text = ""
             self.dose_input.text = ""
             self.inst_input.text = ""

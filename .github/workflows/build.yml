@@ -18,7 +18,7 @@ jobs:
             openjdk-17-jdk-headless patch pkg-config unzip zip zlib1g-dev
       - name: Install Buildozer dependencies
         run: |
-          python -m pip install --upgrade 'pip<26' setuptools wheel
+          python -m pip install --upgrade 'pip==23.3.2' setuptools wheel
           python -m pip install --upgrade buildozer 'cython==0.29.37'
       - name: Clear Buildozer cache
         run: rm -rf .buildozer "$HOME/.buildozer/android/platform/android-sdk"
@@ -44,7 +44,7 @@ jobs:
         id: buildozer
         uses: ArtemSBulgakov/buildozer-action@v1
         with:
-          command: python -m pip install 'pip<26' && python ci/patch_buildozer_sdk.py && buildozer android debug
+          command: python -m pip install --upgrade 'pip==23.3.2' && python ci/patch_buildozer_sdk.py && buildozer android debug
           buildozer_version: master
       - name: Upload fallback APK
         uses: actions/upload-artifact@v4
