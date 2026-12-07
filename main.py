@@ -36,15 +36,32 @@ class MedicineReminderApp(App):
                 reminder = db.get_reminder(rid)
                 if reminder:
                     user = db.get_user_by_id(reminder["user_id"])
+                    lang = (user or {}).get("language", "en")
                     if user and user.get("notif_on", 1):
                         from translations import t
                         med_name = intent.getStringExtra("med_name") or reminder["medicine"]
                         dosage = intent.getStringExtra("dosage") or reminder["dosage"]
                         time_str = intent.getStringExtra("time_str") or reminder["time"]
-                        lang = intent.getStringExtra("lang_code") or user.get("language", "en")
                         self.notif_mgr.show_notification(
                             t(lang, "notif_title"), t(lang, "notif_msg"),
                             med_name, dosage, time_str, rid, lang
+                        )
+                    if user and user.get("voice_on", 1):
+                        from translations import t
+                        text = t(lang, f"voice_{lang}", med=reminder["medicine"], dose=reminder["dosage"])
+                        self.sm.get_screen("settings").voice_mgr.speak(text, lang)
+                    if reminder["repeat_rule"] in ("daily", "weekly"):
+                        from datetime import date, timedelta
+                        step_days = 1 if reminder["repeat_rule"] == "daily" else 7
+                        next_date = (date.fromisoformat(reminder["date"]) + timedelta(days=step_days)).isoformat()
+                        db.update_reminder(
+                            rid, reminder["medicine"], reminder["dosage"], next_date,
+                            reminder["time"], reminder["repeat_rule"],
+                            reminder["repeat_days"], reminder["instructions"]
+                        )
+                        self.notif_mgr.schedule_alarm(
+                            rid, reminder["medicine"], reminder["dosage"],
+                            next_date, reminder["time"], lang
                         )
             elif action == "ACTION_TAKEN" and rid > 0:
                 db.update_status(rid, "completed")

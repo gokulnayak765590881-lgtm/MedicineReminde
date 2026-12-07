@@ -91,7 +91,7 @@ class NotificationManagerPython:
             builder.setAutoCancel(True)
             
             # Add buttons
-            builder.addAction(R.drawable.icon, "TAKEN", pi_taken)
+            builder.addAction(R.ic_dialog_info, "TAKEN", pi_taken)
             builder.addAction(R.drawable.icon, "SNOOZE", pi_snooze)
 
             nm.notify(1001 + int(reminder_id), builder.build())
