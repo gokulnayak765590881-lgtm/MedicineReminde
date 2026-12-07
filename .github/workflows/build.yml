@@ -21,11 +21,14 @@ jobs:
           python -m pip install --upgrade pip setuptools wheel
           python -m pip install --upgrade buildozer cython==0.29.37
       - name: Clear Buildozer cache
-        run: rm -rf .buildozer
+        run: rm -rf .buildozer "$HOME/.buildozer/android/platform/android-sdk"
       - name: Build APK
+        env:
+          ANDROID_SDK_ROOT: ${{ github.workspace }}/.buildozer/android/platform/android-sdk
+          ANDROID_HOME: ${{ github.workspace }}/.buildozer/android/platform/android-sdk
         run: |
           python ci/patch_buildozer_sdk.py
-          buildozer -v android debug
+          yes | buildozer -v android debug
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
