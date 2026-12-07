@@ -24,3 +24,7 @@ android.accept_sdk_license = True
 log_level = 2
 warn_on_root = 1
 android.accept_sdk_license = True
+
+android.accept_sdk_license = True
+
+android.skip_update = True
